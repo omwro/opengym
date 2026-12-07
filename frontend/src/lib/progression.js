@@ -125,10 +125,17 @@ export function readSession(entry, fallback) {
   }
   const goal = target.reps || 0
   const reps = sets.map(s => (s.done ? (s.r || 0) : 0))
+  const done = sets.filter(s => s.done).map(s => s.r || 0)
   return {
     mode, goal, reps,
     weight: Math.max(0, ...sets.filter(s => s.done).map(s => s.w || 0)),
     low: reps.length ? Math.min(...reps) : 0,
+    // what the sets that were done reached, and how many of the planned sets were done — so an
+    // advice can tell "not enough reps" apart from "not every set" (an unticked set counts as 0
+    // in `low`, which used to read as "aim for the bottom of the range")
+    lowDone: done.length ? Math.min(...done) : 0,
+    doneSets: done.length,
+    planned,
     amrap: reps.length ? reps[reps.length - 1] : 0,       // Greyskull's final set
     ok: goal > 0 && enough && reps.length > 0 && reps.every(r => r >= goal)
   }
@@ -217,12 +224,24 @@ export function nextPrescription(S, cfg, routine) {
   if (policy === 'double') {
     const top = cfg.reps || last.goal || 10
     const bottom = Math.min(cfg.repsMin || Math.max(1, top - 2), top)
-    if (last.ok) return { policy, kind: 'up', weight: snap(w + inc, inc), reps: bottom, why: ['Top of the rep range in every set — {0} {1} more, back to {2} reps.', inc, unit, bottom] }
+    // Judged against the plan as it is now, not only the target that session had: someone who
+    // lowered the top of their range to 8 and did every set at 8 has reached it — not "missed".
+    const allSets = last.doneSets >= (cfg.sets || last.planned || last.doneSets)
+    const atTop = allSets && last.lowDone >= top
+    if (last.ok || atTop) return { policy, kind: 'up', weight: snap(w + inc, inc), reps: bottom, why: ['Top of the rep range in every set — {0} {1} more, back to {2} reps.', inc, unit, bottom] }
     if (stalls >= deloadAt) {
       const dw = deloadTo(w, inc)
       return { policy, kind: 'deload', weight: dw, reps: bottom, why: ['Stalled {0} sessions — deload to {1} {2}.', stalls, dw, unit] }
     }
-    const aim = Math.min(top, Math.max(bottom, last.low + 1))
+    // Sets left unticked: the reps were there, the sets were not — ask for all of them at what
+    // the done ones reached, rather than reading the missing set as 0 reps and dropping the aim
+    // to the bottom of the range ("aim for 8" after 3 × 8).
+    if (!allSets) {
+      const n = cfg.sets || last.planned
+      const aim = Math.min(top, Math.max(bottom, last.lowDone))
+      return { policy, kind: 'hold', weight: w, reps: aim, why: ['Same weight — all {0} sets of {1} reps this time.', n, aim] }
+    }
+    const aim = Math.min(top, Math.max(bottom, last.lowDone + 1))
     return { policy, kind: 'hold', weight: w, reps: aim, why: ['Same weight — aim for {0} reps this time.', aim] }
   }
 

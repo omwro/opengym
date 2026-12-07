@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Fixed: double progression advice that repeated what you already did
+
+After 30 × 8, 30 × 8, 30 × 8 the advice could read "Same weight — aim for 8 reps this time":
+
+- **A planned set left unticked** was counted as a set of 0 reps, so the advice dropped to the
+  bottom of the range. It now says what actually happened: "Same weight — all 4 sets of 8 reps
+  this time".
+- **A range you lowered** (say the top from 10 to 8) still judged the last session against the
+  old top. Every set at the top of the range as it is now counts as reaching it, and the weight
+  goes up.
+- Inside the range, the advice is always one rep more than your weakest *done* set.
+
 ### Fixed: doing the last exercise first no longer "finishes" the workout
 
 Ticking off the last exercise in the list announced “That's the whole workout!”, even when you

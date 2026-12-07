@@ -277,6 +277,31 @@ describe('double progression', () => {
     expect(stallCount(S([[35, 12, 12, 12], [40, 10, 10, 10], [40, 9, 9, 9]]), { climb: true })).toBe(1)
   })
 
+  it('3 × 8 with a fourth set left unticked asks for all four sets, not for "8 reps" again', () => {
+    const c = { id: LIFT, sets: 4, reps: 12, repsMin: 8, weight: 30, prog: 'double' }
+    const p = nextPrescription(hist(LIFT, [[30, 8, 8, 8, null]], { sets: 4, reps: 12, repsMin: 8 }), c)
+    expect(p.kind).toBe('hold')
+    expect(p.weight).toBe(30)
+    expect(p.reps).toBe(8)
+    expect(p.why[0]).toBe('Same weight — all {0} sets of {1} reps this time.')
+    expect(p.why.slice(1)).toEqual([4, 8])
+  })
+
+  it('every set at the top of the range as the plan is now counts, even if the old target was higher', () => {
+    // the range was 8–10 when the session was logged, the plan now tops out at 8
+    const c = { id: LIFT, sets: 3, reps: 8, repsMin: 6, weight: 30, prog: 'double' }
+    const p = nextPrescription(hist(LIFT, [[30, 8, 8, 8]], { sets: 3, reps: 10 }), c)
+    expect(p.kind).toBe('up')
+    expect(p.weight).toBe(32.5)
+    expect(p.reps).toBe(6)
+  })
+
+  it('never advises the reps you already did in every set while still inside the range', () => {
+    const c = { id: LIFT, sets: 3, reps: 12, repsMin: 8, weight: 30, prog: 'double' }
+    const p = nextPrescription(hist(LIFT, [[30, 8, 8, 8]], { sets: 3, reps: 12 }), c)
+    expect(p.reps).toBe(9)
+  })
+
   it('deloads after a run of stalls and restarts at the bottom of the range', () => {
     const rows = [[40, 9, 9, 9], [40, 9, 9, 9], [40, 9, 9, 9]]
     const p = nextPrescription(hist(LIFT, rows, { sets: 3, reps: 12 }), cfg)
